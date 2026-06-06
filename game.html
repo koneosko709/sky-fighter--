@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sky Fighter</title>
+<style>
+html,body{
+margin:0;
+overflow:hidden;
+background:#000;
+touch-action:none;
+font-family:Arial,sans-serif;
+}
+canvas{
+display:block;
+background:#2879c9;
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<script>
+const c=document.getElementById("game");
+const x=c.getContext("2d");
+
+function rs(){
+c.width=innerWidth;
+c.height=innerHeight;
+}
+rs();
+addEventListener("resize",rs);
+
+let k={};
+onkeydown=e=>{
+k[e.key]=true;
+if(over && e.key==="Enter") start();
+};
+onkeyup=e=>k[e.key]=false;
+
+let touch=null;
+
+c.addEventListener("touchstart",e=>{
+touch=e.touches[0];
+});
+
+c.addEventListener("touchmove",e=>{
+touch=e.touches[0];
+});
+
+c.addEventListener("touchend",()=>{
+touch=null;
+});
+
+let p,bullets,enemies,fx,score,over,stage,boss,bg;
+
+function start(){
+
+p={
+x:c.width/2,
+y:c.height-120,
+hp:8
+};
+
+bullets=[];
+enemies=[];
+fx=[];
+score=0;
+stage=1;
+boss=null;
+over=false;
+bg=0;
+}
+
+start();
+
+function boom(px,py){
+fx.push({x:px,y:py,l:20});
+}
+
+setInterval(()=>{
+if(over)return;
+
+bullets.push({
+x:p.x-18,
+y:p.y-45,
+w:10,
+h:28,
+s:12
+});
+
+bullets.push({
+x:p.x+18,
+y:p.y-45,
+w:10,
+h:28,
+s:12
+});
+
+},130);
+
+setInterval(()=>{
+if(over||boss)return;
+
+enemies.push({
+x:40+Math.random()*(c.width-80),
+y:-30,
+w:34,
+h:34,
+hp:1,
+s:2+stage*0.3
+});
+
+},650);
+
+function hit(a,b){
+return(
+a.x-a.w/2<b.x+b.w/2 &&
+a.x+a.w/2>b.x-b.w/2 &&
+a.y-a.h/2<b.y+b.h/2 &&
+a.y+a.h/2>b.y-b.h/2
+);
+}
+
+function update(){
+
+if(over)return;
+
+if(k["ArrowLeft"]) p.x-=7;
+if(k["ArrowRight"]) p.x+=7;
+if(k["ArrowUp"]) p.y-=7;
+if(k["ArrowDown"]) p.y+=7;
+
+if(touch){
+p.x+=(touch.clientX-p.x)*0.15;
+p.y+=(touch.clientY-p.y)*0.15;
+}
+
+p.x=Math.max(40,Math.min(c.width-40,p.x));
+p.y=Math.max(60,Math.min(c.height-60,p.y));
+
+bullets.forEach(v=>v.y-=v.s);
+bullets=bullets.filter(v=>v.y>-50);
+
+enemies.forEach(v=>v.y+=v.s);
+
+for(let i=enemies.length-1;i>=0;i--){
+
+let e=enemies[i];
+
+if(hit(
+{x:p.x,y:p.y,w:70,h:90},
+e
+)){
+p.hp--;
+boom(e.x,e.y);
+enemies.splice(i,1);
+
+if(p.hp<=0) over=true;
+continue;
+}
+
+for(let j=bullets.length-1;j>=0;j--){
+
+let b=bullets[j];
+
+if(hit(e,b)){
+
+bullets.splice(j,1);
+e.hp--;
+
+if(e.hp<=0){
+score+=100;
+boom(e.x,e.y);
+enemies.splice(i,1);
+}
+break;
+}
+}
+}
+
+if(score>=1500 && stage===1) stage=2;
+if(score>=3500 && stage===2) stage=3;
+
+if(score>=5000 && !boss){
+boss={
+x:c.width/2,
+y:110,
+w:180,
+h:100,
+hp:120,
+d:4
+};
+}
+
+if(boss){
+
+boss.x+=boss.d;
+
+if(boss.x<100||boss.x>c.width-100){
+boss.d*=-1;
+}
+
+for(let j=bullets.length-1;j>=0;j--){
+
+let b=bullets[j];
+
+if(hit(
+{x:boss.x,y:boss.y,w:boss.w,h:boss.h},
+b
+)){
+boss.hp--;
+bullets.splice(j,1);
+
+if(boss.hp<=0){
+score+=5000;
+boom(boss.x,boss.y);
+boss=null;
+}
+}
+}
+}
+
+fx.forEach(v=>v.l--);
+fx=fx.filter(v=>v.l>0);
+
+bg+=2;
+}
+
+function drawBG(){
+
+x.fillStyle="#2879c9";
+x.fillRect(0,0,c.width,c.height);
+
+x.fillStyle="#fff";
+
+for(let i=0;i<40;i++){
+
+let px=(i*173)%c.width;
+let py=((i*180)+bg)%(c.height+200)-100;
+
+x.beginPath();
+x.arc(px,py,18,0,7);
+x.fill();
+
+x.beginPath();
+x.arc(px+15,py+4,13,0,7);
+x.fill();
+
+x.beginPath();
+x.arc(px-15,py+4,13,0,7);
+x.fill();
+}
+}
+
+function drawPlayer(){
+
+x.save();
+x.translate(p.x,p.y);
+
+x.fillStyle="#c0c0c0";
+
+x.beginPath();
+x.moveTo(0,-45);
+x.lineTo(-30,35);
+x.lineTo(0,18);
+x.lineTo(30,35);
+x.closePath();
+x.fill();
+
+x.fillStyle="#7a7a7a";
+x.fillRect(-40,0,80,10);
+
+x.fillStyle="red";
+x.fillRect(-6,-18,12,30);
+
+x.restore();
+}
+
+function drawBullets(){
+
+x.fillStyle="#ffe600";
+
+bullets.forEach(b=>{
+x.fillRect(
+b.x-b.w/2,
+b.y-b.h/2,
+b.w,
+b.h
+);
+});
+}
+
+function drawEnemies(){
+
+enemies.forEach(e=>{
+
+x.save();
+x.translate(e.x,e.y);
+
+x.fillStyle="#444";
+
+x.beginPath();
+x.moveTo(0,-18);
+x.lineTo(-18,18);
+x.lineTo(0,8);
+x.lineTo(18,18);
+x.closePath();
+x.fill();
+
+x.restore();
+});
+}
+
+function drawBoss(){
+
+if(!boss)return;
+
+x.save();
+x.translate(boss.x,boss.y);
+
+x.fillStyle="#555";
+x.fillRect(-90,-35,180,70);
+
+x.fillStyle="orange";
+x.fillRect(-25,-20,50,40);
+
+x.restore();
+
+x.fillStyle="red";
+x.fillRect(20,20,220,16);
+
+x.fillStyle="lime";
+x.fillRect(20,20,(boss.hp/120)*220,16);
+}
+
+function drawFX(){
+
+fx.forEach(v=>{
+
+x.fillStyle=
+`rgba(255,180,0,${v.l/20})`;
+
+x.beginPath();
+x.arc(v.x,v.y,30-v.l/2,0,7);
+x.fill();
+});
+}
+
+function drawUI(){
+
+x.fillStyle="white";
+x.font="20px Arial";
+
+x.fillText("SCORE: "+score,10,30);
+x.fillText("HP: "+p.hp,10,60);
+x.fillText("STAGE: "+stage,10,90);
+
+if(over){
+
+x.fillStyle="rgba(0,0,0,.7)";
+x.fillRect(0,0,c.width,c.height);
+
+x.fillStyle="white";
+x.textAlign="center";
+
+x.font="42px Arial";
+x.fillText(
+"GAME OVER",
+c.width/2,
+c.height/2
+);
+
+x.font="22px Arial";
+x.fillText(
+"ENTER TO RESTART",
+c.width/2,
+c.height/2+50
+);
+
+x.textAlign="left";
+}
+}
+
+function draw(){
+
+drawBG();
+drawPlayer();
+drawBullets();
+drawEnemies();
+drawBoss();
+drawFX();
+drawUI();
+}
+
+(function loop(){
+update();
+draw();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
